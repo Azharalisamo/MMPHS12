@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Scheduler Pro</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Custom Print Styles -->
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            .print-color-exact { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { background: white; }
+            .shadow-lg, .shadow-sm { box-shadow: none !important; }
+            @page { margin: 0.5cm; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Icons (Inline SVGs for single-file portability) ---
+        const IconBase = ({ children, ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>{children}</svg>
+        );
+        const Calendar = (props) => <IconBase {...props}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></IconBase>;
+        const Users = (props) => <IconBase {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconBase>;
+        const BookOpen = (props) => <IconBase {...props}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></IconBase>;
+        const Clock = (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></IconBase>;
+        const Settings = (props) => <IconBase {...props}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.72v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></IconBase>;
+        const Printer = (props) => <IconBase {...props}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></IconBase>;
+        const RotateCcw = (props) => <IconBase {...props}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></IconBase>;
+        const ArrowRightLeft = (props) => <IconBase {...props}><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></IconBase>;
+        const Palette = (props) => <IconBase {...props}><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></IconBase>;
+        const ChevronLeft = (props) => <IconBase {...props}><path d="m15 18-6-6 6-6"/></IconBase>;
+        const ChevronRight = (props) => <IconBase {...props}><path d="m9 18 6-6-6-6"/></IconBase>;
+        const Check = (props) => <IconBase {...props}><polyline points="20 6 9 17 4 12"/></IconBase>;
+        const X = (props) => <IconBase {...props}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></IconBase>;
+
+
+        const SchoolTimetableApp = () => {
+          // --- Initial State & Configuration ---
+          const INITIAL_CLASSES = Array.from({ length: 7 }, (_, i) => ({ id: i, name: `Class ${i + 1}` }));
+          const INITIAL_TEACHERS = Array.from({ length: 7 }, (_, i) => ({ id: i, name: `Teacher ${i + 1}`, subject: `Subject ${i + 1}` }));
+          
+          // Adjusted for 9 AM to 2 PM
+          const INITIAL_PERIODS = [
+            { id: 1, label: '1st', time: '09:00 - 09:35', isBreak: false },
+            { id: 2, label: '2nd', time: '09:35 - 10:10', isBreak: false },
+            { id: 3, label: '3rd', time: '10:10 - 10:45', isBreak: false },
+            { id: 4, label: '4th', time: '10:45 - 11:20', isBreak: false },
+            { id: 5, label: 'Break', time: '11:20 - 11:50', isBreak: true }, // 30 min break
+            { id: 6, label: '5th', time: '11:50 - 12:25', isBreak: false },
+            { id: 7, label: '6th', time: '12:25 - 13:00', isBreak: false },
+            { id: 8, label: '7th', time: '13:00 - 13:35', isBreak: false },
+          ];
+
+          const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+          const [classes, setClasses] = useState(INITIAL_CLASSES);
+          const [teachers, setTeachers] = useState(INITIAL_TEACHERS);
+          const [periods, setPeriods] = useState(INITIAL_PERIODS);
+          const [schedule, setSchedule] = useState(null);
+          
+          // View State
+          const [activeTab, setActiveTab] = useState('master');
+          const [selectedEntityId, setSelectedEntityId] = useState(0);
+          const [viewMode, setViewMode] = useState('view');
+          
+          // Single Day View State
+          const [currentDayIndex, setCurrentDayIndex] = useState(0);
+
+          // Styling State
+          const [headerColor, setHeaderColor] = useState('#000000'); // Default Black
+          
+          // Swap Mode State
+          const [isSwapMode, setIsSwapMode] = useState(false);
+          const [swapSource, setSwapSource] = useState(null);
+
+          // --- Generation Logic ---
+          const generateSchedule = () => {
+            const teachingPeriodIndices = periods
+              .map((p, index) => p.isBreak ? -1 : index)
+              .filter(i => i !== -1);
+
+            if (teachingPeriodIndices.length !== 7) {
+              alert("Error: The schedule requires exactly 7 teaching periods and 1 break to function correctly with 7 teachers.");
+              return;
+            }
+
+            let shiftPool = [];
+            for (let i = 0; i < 7; i++) {
+              for (let j = 0; j < 6; j++) {
+                shiftPool.push(i);
+              }
+            }
+
+            shiftPool = shiftPool.sort(() => Math.random() - 0.5);
+
+            const newSchedule = {}; 
+            let shiftIndex = 0;
+
+            DAYS.forEach((_, dayIndex) => {
+              teachingPeriodIndices.forEach((periodIndex) => {
+                const shift = shiftPool[shiftIndex] !== undefined ? shiftPool[shiftIndex] : 0;
+                shiftIndex++;
+
+                classes.forEach((cls, classIndex) => {
+                  const teacherIndex = (classIndex + shift) % teachers.length;
+                  const key = `${dayIndex}-${periodIndex}-${cls.id}`;
+                  newSchedule[key] = teachers[teacherIndex].id;
+                });
+              });
+            });
+
+            setSchedule(newSchedule);
+            setViewMode('view');
+            setIsSwapMode(false);
+            setSwapSource(null);
+          };
+
+          useEffect(() => {
+            generateSchedule();
+          }, []); 
+
+          // --- Helper Functions ---
+          const getTeacherForSlot = (dayIdx, periodIdx, classId) => {
+            if (!schedule) return null;
+            const teacherId = schedule[`${dayIdx}-${periodIdx}-${classId}`];
+            return teachers.find(t => t.id === teacherId);
+          };
+
+          const getClassForTeacherSlot = (dayIdx, periodIdx, teacherId) => {
+            if (!schedule) return null;
+            for (let c of classes) {
+              if (schedule[`${dayIdx}-${periodIdx}-${c.id}`] === teacherId) {
+                return c;
+              }
+            }
+            return null;
+          };
+
+          const handlePrint = () => {
+            window.print();
+          };
+
+          const handleCellClick = (dayIdx, periodIdx, classId) => {
+            if (!isSwapMode) return;
+
+            if (!swapSource) {
+              setSwapSource({ dayIdx, periodIdx, classId });
+              return;
+            }
+
+            if (swapSource.dayIdx !== dayIdx || swapSource.periodIdx !== periodIdx) {
+              alert("You can only swap teachers within the same Day and Period to ensure classes are covered.");
+              setSwapSource(null);
+              return;
+            }
+
+            if (swapSource.classId === classId) {
+              setSwapSource(null);
+              return;
+            }
+
+            const sourceKey = `${swapSource.dayIdx}-${swapSource.periodIdx}-${swapSource.classId}`;
+            const targetKey = `${dayIdx}-${periodIdx}-${classId}`;
+            
+            const sourceTeacherId = schedule[sourceKey];
+            const targetTeacherId = schedule[targetKey];
+
+            const newSchedule = { ...schedule };
+            newSchedule[sourceKey] = targetTeacherId;
+            newSchedule[targetKey] = sourceTeacherId;
+
+            setSchedule(newSchedule);
+            setSwapSource(null);
+          };
+
+          // --- Render Functions ---
+
+          const renderConfigurationView = () => (
+            <div className="space-y-8 animate-in fade-in duration-500 pb-12">
+              <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg">
+                <p className="text-sm text-amber-800">
+                  <strong>Note:</strong> Changes are not applied until you click "Save & Regenerate Schedule" at the bottom.
+                </p>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                  <Clock className="w-5 h-5 mr-2 text-indigo-600" />
+                  Timings & Periods (9 AM - 2 PM Default)
+                </h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-slate-50 text-slate-500 font-semibold uppercase">
+                      <tr>
+                        <th className="px-4 py-2">Slot</th>
+                        <th className="px-4 py-2">Label</th>
+                        <th className="px-4 py-2">Time Range</th>
+                        <th className="px-4 py-2 text-center">Is Break?</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {periods.map((period, idx) => (
+                        <tr key={period.id}>
+                          <td className="px-4 py-2 text-slate-400 font-medium">#{idx + 1}</td>
+                          <td className="px-4 py-2">
+                            <input
+                              type="text"
+                              value={period.label}
+                              onChange={(e) => {
+                                const newPeriods = [...periods];
+                                newPeriods[idx].label = e.target.value;
+                                setPeriods(newPeriods);
+                              }}
+                              className="w-full px-3 py-1.5 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none"
+                            />
+                          </td>
+                          <td className="px-4 py-2">
+                            <input
+                              type="text"
+                              value={period.time}
+                              onChange={(e) => {
+                                const newPeriods = [...periods];
+                                newPeriods[idx].time = e.target.value;
+                                setPeriods(newPeriods);
+                              }}
+                              className="w-full px-3 py-1.5 border border-slate-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none"
+                            />
+                          </td>
+                          <td className="px-4 py-2 text-center">
+                            <input
+                              type="radio"
+                              name="breakSlot"
+                              checked={period.isBreak}
+                              onChange={() => {
+                                const newPeriods = periods.map((p, i) => ({
+                                  ...p,
+                                  isBreak: i === idx, 
+                                  label: i === idx ? 'Break' : p.label === 'Break' ? `Period` : p.label 
+                                }));
+                                setPeriods(newPeriods);
+                              }}
+                              className="w-4 h-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                  <Users className="w-5 h-5 mr-2 text-indigo-600" />
+                  Teachers (7)
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {teachers.map((teacher, idx) => (
+                    <div key={teacher.id} className="flex flex-col">
+                      <label className="text-xs font-semibold text-slate-500 uppercase mb-1">Teacher {idx + 1} Name</label>
+                      <input
+                        type="text"
+                        value={teacher.name}
+                        onChange={(e) => {
+                          const newTeachers = [...teachers];
+                          newTeachers[idx].name = e.target.value;
+                          setTeachers(newTeachers);
+                        }}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                        placeholder="Name"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                  <BookOpen className="w-5 h-5 mr-2 text-emerald-600" />
+                  Subjects (7)
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {teachers.map((teacher, idx) => (
+                    <div key={teacher.id} className="flex flex-col">
+                      <label className="text-xs font-semibold text-slate-500 uppercase mb-1">
+                        Subject (for {teacher.name || `Teacher ${idx + 1}`})
+                      </label>
+                      <input
+                        type="text"
+                        value={teacher.subject}
+                        onChange={(e) => {
+                          const newTeachers = [...teachers];
+                          newTeachers[idx].subject = e.target.value;
+                          setTeachers(newTeachers);
+                        }}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none"
+                        placeholder="Subject"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center">
+                  <Users className="w-5 h-5 mr-2 text-indigo-600" />
+                  Classes (7)
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {classes.map((cls, idx) => (
+                    <div key={cls.id} className="flex flex-col">
+                      <label className="text-xs font-semibold text-slate-500 uppercase mb-1">Class {idx + 1} Name</label>
+                      <input
+                        type="text"
+                        value={cls.name}
+                        onChange={(e) => {
+                          const newClasses = [...classes];
+                          newClasses[idx].name = e.target.value;
+                          setClasses(newClasses);
+                        }}
+                        className="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+                        />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-4 sticky bottom-4">
+                <button
+                  onClick={() => { generateSchedule(); }}
+                  className="flex items-center px-8 py-4 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition shadow-lg font-bold text-lg"
+                >
+                  <RotateCcw className="w-5 h-5 mr-2" />
+                  Save & Regenerate Schedule
+                </button>
+              </div>
+            </div>
+          );
+
+          const renderMasterView = () => (
+            <div className="pb-8">
+               {/* Controls Bar */}
+               <div className="mb-6 flex flex-wrap items-center justify-between gap-4 bg-white p-3 rounded-xl border border-slate-200 shadow-sm no-print">
+                  <div className="flex items-center space-x-4">
+                     {/* Day Switching Tabs */}
+                     <div className="flex items-center bg-slate-100 p-1 rounded-lg">
+                        <button 
+                          onClick={() => setCurrentDayIndex(prev => Math.max(0, prev - 1))}
+                          disabled={currentDayIndex === 0}
+                          className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-30"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                        <div className="px-4 font-bold text-slate-700 w-32 text-center select-none">
+                          {DAYS[currentDayIndex]}
+                        </div>
+                        <button 
+                          onClick={() => setCurrentDayIndex(prev => Math.min(DAYS.length - 1, prev + 1))}
+                          disabled={currentDayIndex === DAYS.length - 1}
+                          className="p-1 text-slate-500 hover:text-slate-800 disabled:opacity-30"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                     </div>
+                  </div>
+
+                  <div className="flex items-center space-x-4">
+                     {/* Color Picker */}
+                     <div className="flex items-center space-x-2 border-r border-slate-200 pr-4">
+                       <Palette className="w-4 h-4 text-slate-500" />
+                       <label className="text-sm text-slate-600 font-medium">Header Color:</label>
+                       <input 
+                         type="color" 
+                         value={headerColor}
+                         onChange={(e) => setHeaderColor(e.target.value)}
+                         className="w-8 h-8 rounded cursor-pointer border-0 p-0"
+                       />
+                     </div>
+
+                     {/* Swap Toggle */}
+                     <button 
+                        onClick={() => {
+                          setIsSwapMode(!isSwapMode);
+                          setSwapSource(null);
+                        }}
+                        className={`flex items-center px-4 py-2 rounded-lg text-sm font-bold transition-all ${
+                          isSwapMode 
+                            ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-500' 
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        <ArrowRightLeft className="w-4 h-4 mr-2" />
+                        {isSwapMode ? 'Exit Swap Mode' : 'Swap Teachers'}
+                      </button>
+                  </div>
+               </div>
+
+               {isSwapMode && (
+                  <div className="mb-4 text-sm text-amber-700 font-medium animate-pulse flex items-center justify-center bg-amber-50 p-2 rounded-lg border border-amber-200 no-print">
+                    <span className="mr-2">Click two teachers in the same row to swap them.</span>
+                    {swapSource && <span className="bg-amber-200 px-2 py-1 rounded text-xs border border-amber-300">Source Selected</span>}
+                  </div>
+               )}
+
+               {/* Single Day Table */}
+               <div className="overflow-x-auto">
+                <div className="min-w-[800px] bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden print:border-2 print:shadow-none">
+                  
+                  {/* Day Title for Print */}
+                  <div className="hidden print:block text-center p-4 border-b border-slate-200">
+                     <h2 className="text-2xl font-bold text-slate-900">{DAYS[currentDayIndex]} Schedule</h2>
+                  </div>
+
+                  {/* Grid Container */}
+                  <div className="grid grid-cols-[100px_repeat(7,1fr)] divide-x divide-slate-100 print:divide-slate-300">
+                    
+                    {/* Header Row (Classes) - now with Dynamic Color */}
+                    <div 
+                      style={{ backgroundColor: headerColor }}
+                      className="p-3 font-bold text-xs text-white flex items-center justify-center print-color-exact"
+                    >
+                      Time / Class
+                    </div>
+                    {classes.map(cls => (
+                      <div 
+                        key={cls.id} 
+                        style={{ backgroundColor: headerColor }}
+                        className="p-3 font-bold text-sm text-center text-white truncate print-color-exact"
+                      >
+                        {cls.name}
+                      </div>
+                    ))}
+
+                    {/* Rows (Periods) */}
+                    {periods.map((period, pIdx) => (
+                      <React.Fragment key={period.id}>
+                        {/* Time/Period Label */}
+                        <div className={`p-3 text-xs flex flex-col justify-center items-center border-t border-slate-100 print:border-slate-300 ${period.isBreak ? 'bg-amber-50 print:bg-slate-100' : 'bg-white'}`}>
+                          <span className="font-bold text-slate-700 text-center">{period.label}</span>
+                          <span className="text-slate-500 mt-1 text-[10px] text-center">{period.time}</span>
+                        </div>
+
+                        {/* Period Content */}
+                        {period.isBreak ? (
+                          <div className="col-span-7 bg-amber-50 print:bg-slate-50 border-t border-amber-100 print:border-slate-300 p-3 flex items-center justify-center text-amber-700 font-bold tracking-widest text-sm italic">
+                            {period.label.toUpperCase()}
+                          </div>
+                        ) : (
+                          classes.map(cls => {
+                            const teacher = getTeacherForSlot(currentDayIndex, pIdx, cls.id);
+                            
+                            // UI State for Swapping
+                            const isSource = swapSource && swapSource.dayIdx === currentDayIndex && swapSource.periodIdx === pIdx && swapSource.classId === cls.id;
+                            const isValidTarget = isSwapMode && swapSource && !isSource && swapSource.dayIdx === currentDayIndex && swapSource.periodIdx === pIdx;
+                            
+                            return (
+                              <div 
+                                key={`${currentDayIndex}-${pIdx}-${cls.id}`} 
+                                onClick={() => handleCellClick(currentDayIndex, pIdx, cls.id)}
+                                className={`
+                                  p-2 border-t border-slate-100 print:border-slate-300 flex flex-col items-center justify-center text-center min-h-[70px] transition-all
+                                  ${isSwapMode ? 'cursor-pointer hover:bg-amber-50' : 'hover:bg-slate-50'}
+                                  ${isSource ? 'bg-amber-200 ring-2 ring-inset ring-amber-500' : ''}
+                                  ${isValidTarget ? 'bg-green-50 ring-2 ring-inset ring-green-300' : ''}
+                                `}
+                              >
+                                <span className="font-medium text-slate-800 text-sm leading-tight">{teacher?.name}</span>
+                                <span className="text-xs text-slate-500 mt-1">{teacher?.subject}</span>
+                                {isSource && <div className="mt-1 text-[10px] text-amber-800 font-bold">Swap Source</div>}
+                              </div>
+                            );
+                          })
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+               </div>
+            </div>
+          );
+
+          const renderClassView = () => (
+            <div className="space-y-6">
+              <div className="flex justify-center mb-6 no-print">
+                <div className="flex space-x-2 bg-slate-100 p-1 rounded-lg overflow-x-auto max-w-full">
+                  {classes.map((cls, idx) => (
+                    <button
+                      key={cls.id}
+                      onClick={() => setSelectedEntityId(idx)}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all whitespace-nowrap ${
+                        selectedEntityId === idx ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-indigo-600'
+                      }`}
+                    >
+                      {cls.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden print:shadow-none print:border-2">
+                <div className="bg-indigo-600 text-white p-6 text-center print:bg-slate-800">
+                  <h2 className="text-2xl font-bold">{classes[selectedEntityId].name} Timetable</h2>
+                  <p className="opacity-90 mt-1">Weekly Schedule</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3 border-r border-slate-200 w-24">Period</th>
+                        {DAYS.map(day => <th key={day} className="px-4 py-3 border-r border-slate-200 min-w-[120px]">{day}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {periods.map((period, pIdx) => (
+                        <tr key={period.id} className={period.isBreak ? 'bg-amber-50' : 'bg-white'}>
+                          <td className="px-4 py-3 font-semibold text-slate-600 border-r border-slate-200">
+                            <div className="flex flex-col">
+                              <span>{period.label}</span>
+                              <span className="text-xs font-normal text-slate-400">{period.time}</span>
+                            </div>
+                          </td>
+                          {period.isBreak ? (
+                            <td colSpan={6} className="px-4 py-3 text-center text-amber-700 font-bold italic tracking-wider">
+                              {period.label.toUpperCase()}
+                            </td>
+                          ) : (
+                            DAYS.map((_, dayIdx) => {
+                              const teacher = getTeacherForSlot(dayIdx, pIdx, selectedEntityId);
+                              return (
+                                <td key={dayIdx} className="px-4 py-3 border-r border-slate-100 hover:bg-slate-50">
+                                  <div className="flex flex-col">
+                                    <span className="font-medium text-slate-900">{teacher?.subject}</span>
+                                    <span className="text-xs text-slate-500">{teacher?.name}</span>
+                                  </div>
+                                </td>
+                              );
+                            })
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+
+          const renderTeacherView = () => (
+            <div className="space-y-6">
+              <div className="flex justify-center mb-6 no-print">
+                <div className="flex space-x-2 bg-slate-100 p-1 rounded-lg overflow-x-auto max-w-full">
+                  {teachers.map((t, idx) => (
+                    <button
+                      key={t.id}
+                      onClick={() => setSelectedEntityId(idx)}
+                      className={`px-4 py-2 rounded-md text-sm font-medium transition-all whitespace-nowrap ${
+                        selectedEntityId === idx ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-600 hover:text-emerald-600'
+                      }`}
+                    >
+                      {t.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden print:shadow-none print:border-2">
+                <div className="bg-emerald-600 text-white p-6 text-center print:bg-slate-800">
+                  <h2 className="text-2xl font-bold">{teachers[selectedEntityId].name}</h2>
+                  <p className="opacity-90 mt-1">Teaching Schedule &bull; {teachers[selectedEntityId].subject}</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                      <tr>
+                        <th className="px-4 py-3 border-r border-slate-200 w-24">Period</th>
+                        {DAYS.map(day => <th key={day} className="px-4 py-3 border-r border-slate-200 min-w-[120px]">{day}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {periods.map((period, pIdx) => (
+                        <tr key={period.id} className={period.isBreak ? 'bg-amber-50' : 'bg-white'}>
+                          <td className="px-4 py-3 font-semibold text-slate-600 border-r border-slate-200">
+                            <div className="flex flex-col">
+                              <span>{period.label}</span>
+                              <span className="text-xs font-normal text-slate-400">{period.time}</span>
+                            </div>
+                          </td>
+                          {period.isBreak ? (
+                            <td colSpan={6} className="px-4 py-3 text-center text-amber-700 font-bold italic tracking-wider">
+                              {period.label.toUpperCase()}
+                            </td>
+                          ) : (
+                            DAYS.map((_, dayIdx) => {
+                              const cls = getClassForTeacherSlot(dayIdx, pIdx, teachers[selectedEntityId].id);
+                              return (
+                                <td key={dayIdx} className="px-4 py-3 border-r border-slate-100 hover:bg-slate-50">
+                                  {cls ? (
+                                    <div className="flex flex-col">
+                                      <span className="font-bold text-slate-800">{cls.name}</span>
+                                      <span className="text-xs text-emerald-600 font-medium">Teaching</span>
+                                    </div>
+                                  ) : (
+                                     <span className="text-slate-400 italic">Free</span>
+                                  )}
+                                </td>
+                              );
+                            })
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+
+          return (
+            <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+              
+              {/* Header */}
+              <header className="bg-white border-b border-slate-200 sticky top-0 z-10 no-print">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="bg-indigo-600 p-2 rounded-lg">
+                      <Calendar className="w-6 h-6 text-white" />
+                    </div>
+                    <h1 className="text-xl font-bold text-slate-800">School Scheduler <span className="text-indigo-600">Pro</span></h1>
+                  </div>
+                  
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={() => setViewMode(viewMode === 'edit' ? 'view' : 'edit')}
+                      className={`flex items-center px-4 py-2 rounded-lg text-sm font-medium transition ${viewMode === 'edit' ? 'bg-indigo-100 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}
+                    >
+                      <Settings className="w-4 h-4 mr-2" />
+                      {viewMode === 'edit' ? 'Close Setup' : 'Setup Data'}
+                    </button>
+                    <button 
+                      onClick={handlePrint}
+                      className="flex items-center px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-900 transition"
+                    >
+                      <Printer className="w-4 h-4 mr-2" />
+                      Print
+                    </button>
+                  </div>
+                </div>
+              </header>
+
+              {/* Main Content */}
+              <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                
+                {viewMode === 'edit' ? (
+                  renderConfigurationView()
+                ) : (
+                  <>
+                    {/* View Tabs */}
+                    <div className="flex justify-center mb-8 no-print">
+                      <div className="bg-white p-1.5 rounded-xl shadow-sm border border-slate-200 inline-flex">
+                        <button
+                          onClick={() => { setActiveTab('master'); setIsSwapMode(false); }}
+                          className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                            activeTab === 'master' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          Master Schedule
+                        </button>
+                        <button
+                          onClick={() => { setActiveTab('class'); setIsSwapMode(false); }}
+                          className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                            activeTab === 'class' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-500 hover:text-indigo-600'
+                          }`}
+                        >
+                          By Class
+                        </button>
+                        <button
+                          onClick={() => { setActiveTab('teacher'); setIsSwapMode(false); }}
+                          className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                            activeTab === 'teacher' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-500 hover:text-emerald-600'
+                          }`}
+                        >
+                          By Teacher
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Stats / Info Bar */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 no-print">
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center">
+                        <div className="bg-blue-100 p-2 rounded-lg mr-4"><Clock className="w-5 h-5 text-blue-600"/></div>
+                        <div>
+                          <p className="text-xs text-slate-500 uppercase font-bold">Daily Routine</p>
+                          <p className="text-sm font-medium text-slate-800">8 Periods • 1 Break</p>
+                        </div>
+                      </div>
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center">
+                        <div className="bg-indigo-100 p-2 rounded-lg mr-4"><RotateCcw className="w-5 h-5 text-indigo-600"/></div>
+                        <div>
+                          <p className="text-xs text-slate-500 uppercase font-bold">Workload</p>
+                          <p className="text-sm font-medium text-slate-800">42 Periods/Week per Teacher</p>
+                        </div>
+                      </div>
+                       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center">
+                        <div className="bg-green-100 p-2 rounded-lg mr-4"><BookOpen className="w-5 h-5 text-green-600"/></div>
+                        <div>
+                          <p className="text-xs text-slate-500 uppercase font-bold">Rotation</p>
+                          <p className="text-sm font-medium text-slate-800">Perfect 100% Allocation</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Active View Render */}
+                    <div className="animate-in slide-in-from-bottom-4 duration-500">
+                      {activeTab === 'master' && renderMasterView()}
+                      {activeTab === 'class' && renderClassView()}
+                      {activeTab === 'teacher' && renderTeacherView()}
+                    </div>
+                  </>
+                )}
+              </main>
+            </div>
+          );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<SchoolTimetableApp />);
+    </script>
+</body>
+</html>
